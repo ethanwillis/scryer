@@ -1,0 +1,47 @@
+title Greeting desk
+description A name, a button, and a greeting. The Scryer script shows the app in action.
+buildHtml
+
+html
+ <main id="desk">
+  <p class="label">Greeting desk</p>
+  <h1 id="reply">Who’s there?</h1>
+  <label for="name">Your name</label>
+  <div><input type="text" id="name" autocomplete="off"><button type="button" id="greet">Say hello</button></div>
+ </main>
+
+css
+ #desk { position: fixed; inset: 0; box-sizing: border-box; padding: 85px 100px; background: #162b46; color: #fff; font: 26px/1.4 sans-serif; }
+ #desk.greeted { background: #126058; }
+ .label { margin: 0; color: #b5eae2; font: bold 24px monospace; letter-spacing: .12em; text-transform: uppercase; }
+ #reply { margin: 16px 0 40px; font: bold 84px/1.15 sans-serif; }
+ #desk label { display: block; margin-bottom: 8px; }
+ #desk input, #desk button { box-sizing: border-box; border: 0; border-radius: 8px; padding: 16px 22px; font: inherit; }
+ #desk input { width: 370px; color: #152e40; background: white; }
+ #desk button { margin-left: 12px; color: #162b46; background: #c4ef94; }
+ @media (max-width: 760px), (max-height: 430px) {
+  #desk { padding: clamp(10px, 4vmin, 28px); overflow: auto; font-size: clamp(16px, 3.5vmin, 22px); }
+  #reply { margin: 8px 0 16px; font-size: clamp(24px, 8vmin, 56px); overflow-wrap: anywhere; }
+  #desk input { width: min(100%, 19em); }
+  #desk button { margin: 6px 0 0; }
+ }
+
+script
+ const desk = document.getElementById("desk")
+ document.getElementById("greet").addEventListener("click", () => {
+   const person = document.getElementById("name").value
+   document.getElementById("reply").textContent = `Hello, ${person}!`
+   desk.classList.add("greeted")
+ })
+
+scryer
+ input person Ada
+ duration 2500
+ poster 1500
+ at 0
+  caption Enter a name.
+ at 500
+  fill #name {person}
+ at 1000
+  click #greet
+  caption The app greets {person}.

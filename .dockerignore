@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!timeline.mjs
+!worker/
+!worker/Dockerfile
+!worker/compile.cjs
+!worker/scryer.parsers
+!worker/familyFeud.parsers
+!worker/capture*.mjs

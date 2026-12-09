@@ -1,0 +1,30 @@
+title Tide lines
+description A print made from twenty curves, drawn with one small loop.
+buildHtml
+
+html
+ <svg id="print" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Tide lines: twenty blue waves on cream paper">
+  <rect width="1200" height="630" fill="#f7f4e8"/>
+  <g fill="#123d52" font-family="sans-serif">
+   <text x="64" y="85" font-size="22" letter-spacing="4">FIELD NOTES / 01</text>
+   <text x="60" y="230" font-size="112" font-weight="bold">Tide lines</text>
+  </g>
+  <circle cx="1035" cy="153" r="79" fill="#f6a367"/>
+  <g id="curves" fill="none" stroke="#175b79" stroke-width="4"></g>
+ </svg>
+
+css
+ #print { position: fixed; inset: 0; width: 100%; height: 100%; background: #f7f4e8; }
+
+script
+ const curves = document.getElementById("curves")
+ for (let row = 0; row < 20; row++) {
+   const points = []
+   for (let x = 0; x <= 1200; x += 6) {
+     const y = 344 + row * 17 + 35 * Math.sin(x / 146 + row / 12) + 14 * Math.cos(x / 65)
+     points.push(`${x},${y.toFixed(1)}`)
+   }
+   const wave = document.createElementNS("http://www.w3.org/2000/svg", "polyline")
+   wave.setAttribute("points", points.join(" "))
+   curves.append(wave)
+ }

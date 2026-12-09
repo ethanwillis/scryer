@@ -1,0 +1,110 @@
+title Scryer: The Kite constellation
+description Watch a Scroll connect six stars into a kite. Share the recording as a poster, a loop, or a silent video.
+buildHtml
+
+html
+ <main id="film" data-shot="one">
+  <svg id="sky" viewBox="0 0 176 104" fill="none" aria-hidden="true">
+   <ellipse cx="88" cy="52" rx="72" ry="44" stroke="#68878a"/>
+   <path d="M8 52h14m132 0h14M88 2v10m0 80v10" stroke="#a7d8cd" stroke-width="2"/>
+   <path id="thread" d="M86 19 125 42 97 67 56 42Z M97 67 83 83 63 79" stroke="#fff3d9" stroke-width="2.5" stroke-linejoin="round"/>
+   <g id="stars" fill="#ffc578">
+    <circle cx="86" cy="19" r="4.5"/><circle cx="125" cy="42" r="4"/><circle cx="97" cy="67" r="4"/>
+    <circle cx="56" cy="42" r="4"/><circle cx="83" cy="83" r="3"/><circle cx="63" cy="79" r="3"/>
+   </g>
+  </svg>
+  <section id="one"><h1>this image is generated with scryer</h1></section>
+  <section id="two" hidden><h1>but it can do so much more</h1></section>
+  <section id="three" hidden><h1>free your mind</h1></section>
+  <section id="atlas" hidden>
+   <p class="rubric">Scroll timeline: fill → click</p>
+   <h1 id="plate">Name these stars</h1>
+   <div id="tools"><input id="name" type="text" aria-label="Constellation name" placeholder="Name" maxlength="20" autocomplete="off"><button id="connect" type="button">Connect</button></div>
+  </section>
+  <section id="formats" hidden>
+   <p class="rubric">From one Scroll</p>
+   <dl>
+    <div><dt><i class="rail" aria-hidden="true"></i>PNG</dt><dd>Poster frame</dd></div>
+    <div><dt><i class="rail loop" aria-hidden="true"></i>GIF</dt><dd>Loop</dd></div>
+    <div><dt><i class="rail clip" aria-hidden="true"></i>MP4</dt><dd>Silent video</dd></div>
+   </dl>
+  </section>
+  <section id="share" hidden>
+   <dl>
+    <div><dt>Preview link</dt><dd>Card for chat</dd></div>
+    <div><dt>Direct media</dt><dd>File for embeds</dd></div>
+   </dl>
+   <p id="live">Reviewed live apps take input.</p>
+  </section>
+  <button id="advance" type="button" aria-label="Next shot"></button>
+ </main>
+
+css
+ #film { --gold: #ffc578; --mint: #a7d8cd; position: fixed; inset: 0; box-sizing: border-box; padding: 7vh 6vw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; background: #142f38; color: #fff3d9; font: 600 min(3.3vw, 5.4vh)/1.2 sans-serif; text-align: center; }
+ #film::before { content: ""; position: absolute; inset: 3vmin; border: 1px solid #68878a; pointer-events: none; }
+ #film [hidden], #thread, .drawn #tools, [data-shot="formats"] #sky, [data-shot="share"] #sky { display: none; }
+ #film.drawn #thread { display: inline; }
+ [data-shot="one"] #stars circle:nth-child(n+2), [data-shot="two"] #stars circle:nth-child(n+4) { visibility: hidden; }
+ #sky { width: min(46vw, 38vh); }
+ [data-shot="atlas"] #sky { width: min(54vw, 52vh); }
+ #film section { width: 100%; max-width: 1080px; }
+ #film h1 { margin: 0 auto; max-width: 21ch; font: 700 min(8vw, 14vh)/1.04 sans-serif; letter-spacing: -.045em; text-wrap: balance; }
+ #film .rubric { margin: 0 0 1.5vh; color: var(--mint); font: 700 min(2.4vw, 4vh)/1.2 monospace; letter-spacing: .12em; text-transform: uppercase; }
+ #tools { margin-top: 2.5vh; }
+ #name, #connect { box-sizing: border-box; border: 2px solid var(--gold); border-radius: .22em; padding: .34em .62em; font: inherit; color: #142f38; }
+ #name { width: 7em; background: #fff3d9; }
+ #connect { margin-left: .3em; background: var(--gold); cursor: pointer; }
+ #film dl { display: flex; margin: 0; }
+ #film dl > div { flex: 1; padding: 3vh 1vw; }
+ #film dl > div + div { border-left: 2px solid #68878a; }
+ #film dt { font: 700 min(6vw, 10vh)/1.08 sans-serif; letter-spacing: -.04em; }
+ #film dd { margin: 1.5vh 0 0; color: var(--mint); }
+ .rail { display: block; position: relative; width: 13vw; height: 3px; margin: 1vh auto 4vh; background: #68878a; }
+ .rail::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2.8vmin; height: 2.8vmin; background: var(--gold); transform: translate(-50%, -50%) rotate(45deg); }
+ .loop::after { animation: traverse .5s ease-in-out infinite alternate; }
+ .clip::after { animation: traverse 1.5s linear both; }
+ @keyframes traverse { from { left: 0; } to { left: 100%; } }
+ #live { margin: 4vh 0 0; padding-top: 3.5vh; border-top: 1px solid #68878a; }
+ #advance { position: absolute; bottom: 4vh; width: 15vw; height: 6vh; border: 0; background: transparent; cursor: pointer; }
+ #advance::before, #advance::after { content: ""; position: absolute; left: 0; top: 50%; height: 4px; width: 100%; background: #68878a; }
+ #advance::after { width: var(--progress, 16.67%); background: var(--gold); }
+
+script
+ const el = id => document.getElementById(id)
+ const film = el("film"), shots = Array.from(film.querySelectorAll("section"))
+ const nameField = el("name"), plate = el("plate"), promptText = plate.textContent
+ let shot = 0
+ el("advance").addEventListener("click", () => {
+   shots[shot].hidden = true
+   shot = (shot + 1) % shots.length
+   shots[shot].hidden = false
+   film.dataset.shot = shots[shot].id
+   film.style.setProperty("--progress", `${100 * (shot + 1) / shots.length}%`)
+   film.classList.remove("drawn")
+   if (shots[shot].id === "atlas") { nameField.value = ""; plate.textContent = promptText }
+ })
+ el("connect").addEventListener("click", () => {
+   const name = nameField.value.trim()
+   if (!name) return
+   plate.textContent = name
+   film.classList.add("drawn")
+ })
+
+scryer
+ input constellation Kite
+ duration 10000
+ poster 5200
+ at 1600
+  click #advance
+ at 2900
+  click #advance
+ at 3800
+  click #advance
+ at 4200
+  fill #name {constellation}
+ at 4800
+  click #connect
+ at 5800
+  click #advance
+ at 7700
+  click #advance

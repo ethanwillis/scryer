@@ -1,0 +1,53 @@
+scryerMsAtom
+ description An unsigned time in milliseconds, aligned to the 100 ms frame grid.
+ regex [0-9]+
+ paint constant.numeric.integer
+scryerNameAtom
+ regex [A-Za-z][A-Za-z0-9_]{0,31}
+ paint variable
+scryerTargetAtom
+ regex #[A-Za-z][A-Za-z0-9_-]{0,63}
+ paint variable
+scryerUnexpectedParser
+ baseParser errorParser
+scryerTimelineParser
+ description Script the inputs, captions and frames of this page. This block emits no HTML.
+ extends abstractScrollParser
+ cue scryer
+ single
+ atoms cueAtom
+ catchAllParser scryerUnexpectedParser
+ scryerInputParser
+  cue input
+  atoms cueAtom scryerNameAtom stringAtom
+  catchAllAtomType stringAtom
+ scryerDurationParser
+  cue duration
+  single
+  atoms cueAtom scryerMsAtom
+ scryerPosterParser
+  cue poster
+  single
+  atoms cueAtom scryerMsAtom
+ scryerAtParser
+  cue at
+  atoms cueAtom scryerMsAtom
+  catchAllParser scryerUnexpectedParser
+  scryerCaptionParser
+   cue caption
+   atoms cueAtom
+   catchAllAtomType stringAtom
+  scryerFillParser
+   cue fill
+   atoms cueAtom scryerTargetAtom stringAtom
+   catchAllAtomType stringAtom
+  scryerClickParser
+   cue click
+   atoms cueAtom scryerTargetAtom
+
+scryerLinkRelationsParser
+ description HTML rel is a space-separated list. Scroll 180.5 emits the whole value but checks only the first token.
+ extends aftertextRelParser
+ cue rel
+ atoms cueAtom htmlAnyAtom
+ catchAllAtomType htmlAnyAtom

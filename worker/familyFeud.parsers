@@ -1,0 +1,374 @@
+// Scryer adaptation of the Family Feud microlang by Breck Yunits.
+// Source, license and changes: see worker/README.md. No recorded audio is bundled.
+
+familyFeudParser
+ description A Family Feud board with sounds, strikes and a 2-team scoreboard.
+ extends abstractScrollParser
+ cueFromId
+ inScope h1Parser familyFeudTeamsParser blankLineParser slashCommentParser
+ example
+  familyFeud
+  teams The Smiths, The Joneses
+  # Name something you take to the beach
+  Towel 38
+  Sunscreen 27
+  Umbrella 14
+ javascript
+  buildHtml() {
+      const rounds = []
+      let teams = ['The Smiths', 'The Joneses']
+      let current = null
+      const content = this.root && this.root.toString ? this.root.toString() : this.toString()
+      const lines = content.split('\n')
+      const start = lines.findIndex(line => line.trim() === 'familyFeud')
+      lines.slice(start + 1).forEach(line => {
+        line = line.trim()
+        if (!line || line.startsWith('//')) return
+        if (line.startsWith('teams ')) {
+          const named = line.slice(6).split(',').map(name => name.trim()).filter(name => name)
+          if (named.length === 2) teams = named
+        } else if (line.startsWith('# ')) {
+          current = { question: line.slice(2).trim(), answers: [] }
+          rounds.push(current)
+        } else if (current) {
+          const trailing = line.match(/^(.*?)\s+(\d+)$/)
+          const leading = line.match(/^(\d+)\s+(.*)$/)
+          if (trailing) current.answers.push({ text: trailing[1], points: Number(trailing[2]) })
+          else if (leading) current.answers.push({ text: leading[2], points: Number(leading[1]) })
+          else current.answers.push({ text: line, points: 0 })
+        }
+      })
+      rounds.forEach(round => {
+        round.answers.forEach((answer, i) => { if (!answer.points) answer.points = Math.max(1, (round.answers.length - i) * 5) })
+        round.answers = round.answers.sort((a, b) => b.points - a.points).slice(0, 8)
+      })
+      const gameId = 'familyFeud-' + (this.lineIndex || 1)
+      const gameJson = JSON.stringify({ rounds, teams }).replace(/</g, '\\u003c')
+      const css = ''
+        + 'body {background:radial-gradient(ellipse at 50% 0%, #2a6df4 0%, #0a2a8a 45%, #020b33 100%);margin:0;min-height:100vh;color:white;font-family:Impact, Arial Narrow, sans-serif;}'
+        + '.scrollSection {display:none;}'
+        + '.feud {max-width:1200px;margin:0 auto;padding:16px 16px 130px;box-sizing:border-box;}'
+        + '.feud-round {text-align:center;font-size:18px;letter-spacing:0.25em;color:#ffcf3f;text-transform:uppercase;}'
+        + '.feud-question {text-align:center;font-size:clamp(22px, 3.2vw, 40px);margin:6px auto 40px;max-width:960px;text-shadow:0 3px 0 #000;}'
+        + '.feud-frame {position:relative;background:linear-gradient(#ffdd55, #c8890b);padding:14px;border-radius:24px;box-shadow:0 0 50px rgba(255,200,0,0.35);}'
+        + '.feud-bank {position:absolute;top:-28px;left:50%;transform:translateX(-50%);background:#0a2a8a;border:5px solid #ffd23f;border-radius:14px;min-width:140px;text-align:center;font-size:44px;padding:0 18px;line-height:1.3;text-shadow:0 2px 0 #000;}'
+        + '.feud-board {display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(4, 1fr);gap:10px;background:#04103d;padding:30px 16px 16px;border-radius:14px;}'
+        + '.feud-slot {position:relative;height:clamp(54px, 9vh, 86px);perspective:800px;cursor:pointer;}'
+        + '.feud-slot.empty {cursor:default;}'
+        + '.feud-card {position:absolute;inset:0;transition:transform 0.55s;transform-style:preserve-3d;}'
+        + '.feud-slot.revealed .feud-card {transform:rotateX(180deg);}'
+        + '.feud-face {position:absolute;inset:0;backface-visibility:hidden;border:3px solid #9fb8ff;border-radius:6px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}'
+        + '.feud-front {background:linear-gradient(#1f5fe0, #0b2f9a);}'
+        + '.feud-slot.empty .feud-front {background:#0b1d5e;border-color:#23377a;}'
+        + '.feud-num {background:radial-gradient(circle at 40% 35%, #3d7bff, #0b2f9a);border:3px solid #fff;border-radius:50%;width:clamp(40px, 6vh, 58px);height:clamp(40px, 6vh, 58px);display:flex;align-items:center;justify-content:center;font-size:clamp(22px, 3.4vh, 34px);text-shadow:0 2px 0 #000;}'
+        + '.feud-back {transform:rotateX(180deg);background:linear-gradient(#2c6cf0, #123ea8);justify-content:space-between;padding-left:16px;}'
+        + '.feud-answer {font-size:clamp(18px, 2.6vw, 32px);text-transform:uppercase;text-shadow:0 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+        + '.feud-points {background:#0a2a8a;border-left:3px solid #9fb8ff;height:100%;min-width:72px;display:flex;align-items:center;justify-content:center;font-size:clamp(22px, 3vw, 36px);}'
+        + '.feud-strikes {display:flex;gap:10px;justify-content:center;margin-top:14px;min-height:56px;}'
+        + '.feud-strike {width:52px;height:52px;border:4px solid #ff2b2b;border-radius:8px;color:#ff2b2b;font-size:44px;line-height:52px;text-align:center;opacity:0.18;}'
+        + '.feud-strike.on {opacity:1;box-shadow:0 0 18px #ff2b2b;}'
+        + '.feud-controls {display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;}'
+        + '.feud-btn {font-family:Impact, Arial Narrow, sans-serif;font-size:20px;letter-spacing:0.06em;padding:8px 20px;border-radius:10px;border:3px solid #ffd23f;background:#0b2f9a;color:white;cursor:pointer;text-transform:uppercase;}'
+        + '.feud-btn:hover:not(:disabled) {background:#ffd23f;color:#0b2f9a;}'
+        + '.feud-btn:disabled {opacity:0.35;cursor:default;}'
+        + '.feud-btn.strike {background:#b30000;border-color:#ff6b6b;}'
+        + '.feud-teams {position:fixed;bottom:0;left:0;right:72px;display:flex;justify-content:center;gap:40px;padding:10px;background:rgba(0,0,0,0.55);z-index:5;}'
+        + '.feud-team {min-width:220px;text-align:center;padding:6px 18px;border-radius:12px;border:4px solid #ffd23f;background:#0b2f9a;}'
+        + '.feud-team.control {box-shadow:0 0 24px #ffd23f;}'
+        + '.feud-team-name {font-family:"Marker Felt", "Comic Sans MS", cursive;font-size:22px;outline:none;cursor:text;}'
+        + '.feud-team-score {font-size:40px;line-height:1.1;color:#ffd23f;text-shadow:0 2px 0 #000;}'
+        + '.feud-bigx {position:fixed;inset:0;display:none;align-items:center;justify-content:center;gap:30px;z-index:900;pointer-events:none;}'
+        + '.feud-bigx.active {display:flex;}'
+        + '.feud-bigx span {font-family:Arial Black, Arial, sans-serif;font-size:min(40vh, 28vw);color:#ff1a1a;line-height:1;text-shadow:0 0 40px #ff0000, 0 0 8px #000;animation:feudX 0.3s ease-out;}'
+        + '@keyframes feudX {from {transform:scale(2.2);opacity:0;} to {transform:scale(1);opacity:1;}}'
+        + '.feud-banner {position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(2,11,51,0.88);z-index:950;font-size:clamp(30px, 6vw, 72px);color:#ffd23f;text-shadow:0 4px 0 #000;text-align:center;}'
+        + '.feud-banner.active {display:flex;}'
+        + '.feud-sound {position:fixed;bottom:16px;right:16px;z-index:1100;background:#0b2f9a;color:#ffd23f;border:2px solid #ffd23f;width:44px;height:44px;border-radius:22px;font-size:20px;cursor:pointer;}'
+        + '.feud-guess {position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:12vh 10px 10px;background:rgba(2,11,51,0.8);z-index:1200;box-sizing:border-box;}'
+        + '.feud-guess.open {display:flex;}'
+        + '.feud-guess-box {width:min(340px,100%);padding:12px;border-radius:12px;border:3px solid #ffd23f;background:#0b2f9a;box-sizing:border-box;text-align:center;}'
+        + '.feud-guess-input {width:100%;box-sizing:border-box;font-size:16px;padding:8px 10px;border-radius:8px;border:2px solid #ffd23f;margin-bottom:8px;}'
+        + '.feud-guess-actions {display:flex;gap:8px;justify-content:center;}'
+        + '@media (min-width:900px) and (min-height:561px) and (max-height:700px) {'
+        + '.feud-slot {height:44px;} .feud-question {margin:4px auto 26px;}'
+        + '.feud-controls {gap:6px;} .feud-btn {font-size:16px;padding:6px 10px;}'
+        + '.feud-strikes {min-height:34px;margin-top:8px;} .feud-strike {width:30px;height:30px;line-height:30px;font-size:26px;}'
+        + '}'
+        + '@media (max-width:560px),(max-height:560px) {'
+        + '.feud {padding:6px 8px 64px;}'
+        + '.feud-round {font-size:11px;letter-spacing:0.2em;}'
+        + '.feud-question {font-size:clamp(14px,4vw,20px);margin:2px auto 22px;}'
+        + '.feud-frame {padding:6px;border-radius:12px;}'
+        + '.feud-bank {top:-16px;font-size:22px;min-width:70px;border-width:3px;padding:0 10px;border-radius:8px;}'
+        + '.feud-board {gap:4px;padding:16px 8px 8px;}'
+        + '.feud-slot {height:clamp(22px,6.5vh,36px);}'
+        + '.feud-num {width:22px;height:22px;font-size:14px;border-width:2px;}'
+        + '.feud-face {border-width:2px;}'
+        + '.feud-back {padding-left:6px;}'
+        + '.feud-answer {font-size:clamp(11px,3vw,16px);}'
+        + '.feud-points {min-width:34px;font-size:16px;border-left-width:2px;}'
+        + '.feud-strikes {margin-top:6px;gap:6px;min-height:28px;}'
+        + '.feud-strike {width:28px;height:28px;font-size:22px;line-height:28px;border-width:3px;}'
+        + '.feud-controls {gap:4px;margin-top:6px;}'
+        + '.feud-btn {font-size:12px;padding:4px 8px;border-width:2px;border-radius:6px;}'
+        + '.feud-teams {right:52px;gap:8px;padding:4px 6px;}'
+        + '.feud-team {min-width:0;flex:1;padding:2px 8px;border-width:2px;}'
+        + '.feud-team-name {font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+        + '.feud-team-score {font-size:22px;}'
+        + '.feud-sound {width:36px;height:36px;bottom:8px;right:8px;}'
+        + '}'
+        + '@media (max-height:400px) {'
+        + '.feud {padding:4px 8px 40px;}'
+        + '.feud-round {display:none;}'
+        + '.feud-question {font-size:16px;margin:0 auto 16px;}'
+        + '.feud-board {gap:3px;padding:14px 6px 6px;}'
+        + '.feud-slot {height:22px;}'
+        + '.feud-num {width:18px;height:18px;font-size:12px;}'
+        + '.feud-strikes {margin-top:4px;min-height:22px;}'
+        + '.feud-strike {width:22px;height:22px;font-size:16px;line-height:22px;border-width:2px;}'
+        + '.feud-controls {margin-top:4px;}'
+        + '.feud-team {display:flex;gap:8px;align-items:center;justify-content:center;padding:0 8px;}'
+        + '.feud-team-score {font-size:18px;}'
+        + '}'
+      let html = '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style>'
+      html += '<div id="' + gameId + '" class="feud">'
+      html += '<div class="feud-round"></div>'
+      html += '<div class="feud-question"></div>'
+      html += '<div class="feud-frame"><div class="feud-bank">0</div><div class="feud-board"></div></div>'
+      html += '<div class="feud-strikes"><div class="feud-strike">✗</div><div class="feud-strike">✗</div><div class="feud-strike">✗</div></div>'
+      html += '<div class="feud-controls">'
+      html += '<button type="button" class="feud-btn" data-action="survey">Survey Says!</button>'
+      html += '<button type="button" class="feud-btn strike" data-action="strike">✗ Strike</button>'
+      html += '<button type="button" class="feud-btn" data-action="guess">Guess</button>'
+      html += '<button type="button" class="feud-btn" data-action="award0">◀ Award</button>'
+      html += '<button type="button" class="feud-btn" data-action="award1">Award ▶</button>'
+      html += '<button type="button" class="feud-btn" data-action="revealAll">Reveal All</button>'
+      html += '<button type="button" class="feud-btn" data-action="next">Next Round ▶</button>'
+      html += '</div>'
+      html += '<div class="feud-teams">'
+      for (let i = 0; i < 2; i++) {
+        html += '<div class="feud-team" data-team="' + i + '">'
+        html += '<div class="feud-team-name" contenteditable="true" spellcheck="false">' + teams[i].replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>'
+        html += '<div class="feud-team-score">0</div>'
+        html += '</div>'
+      }
+      html += '</div>'
+      html += '<div class="feud-bigx"></div>'
+      html += '<div class="feud-banner"></div>'
+      html += '<button type="button" class="feud-sound" title="Sound">🔊</button>'
+      html += '<div class="feud-guess"><div class="feud-guess-box" role="dialog" aria-label="Guess an answer"><input class="feud-guess-input" aria-label="Your guess" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type your guess"><div class="feud-guess-actions"><button type="button" class="feud-btn" data-action="guessSubmit">Submit</button><button type="button" class="feud-btn" data-action="guessCancel">Cancel</button></div></div></div>'
+      html += '</div>'
+      html += '<script>'
+      html += '(function() {'
+      html += 'const root = document.getElementById("' + gameId + '");'
+      html += 'const game = ' + gameJson + ';'
+      html += 'const rounds = game.rounds;'
+      html += 'const roundEl = root.querySelector(".feud-round");'
+      html += 'const questionEl = root.querySelector(".feud-question");'
+      html += 'const boardEl = root.querySelector(".feud-board");'
+      html += 'const bankEl = root.querySelector(".feud-bank");'
+      html += 'const strikeEls = root.querySelectorAll(".feud-strike");'
+      html += 'const teamsEl = root.querySelector(".feud-teams");'
+      html += 'const bigX = root.querySelector(".feud-bigx");'
+      html += 'const banner = root.querySelector(".feud-banner");'
+      html += 'const soundBtn = root.querySelector(".feud-sound");'
+      html += 'const btn = function(action) { return root.querySelector("[data-action=" + action + "]"); };'
+      html += 'let soundOn = true;'
+      html += 'try { soundOn = localStorage.getItem("familyFeud-sound") !== "off"; } catch (e) {}'
+      html += 'const defaultNames = game.teams.slice();'
+      html += 'const namesKey = "familyFeud-names-" + defaultNames.join("|");'
+      html += 'let names = defaultNames.slice();'
+      html += 'try { const saved = JSON.parse(localStorage.getItem(namesKey)); if (Array.isArray(saved) && saved.length === 2) names = saved.map(function(n, i) { return String(n || defaultNames[i]); }); } catch (e) {}'
+      html += 'let scores = [0,0];'
+      html += 'let roundIndex = 0;'
+      html += 'let bank = 0;'
+      html += 'let strikes = 0;'
+      html += 'let awarded = false;'
+      html += 'let control = -1;'
+      html += 'let revealed = {};'
+      html += 'let xTimer = null;'
+      html += 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }'
+      html += `
+        const cues = {intro: [280, 400, 540], surveySays: [360, 480], ding: [740, 980], strike: [110, 84], win: [420, 570, 760, 960]};
+        let context, playing;
+        function stopSound() {
+          if (playing) { playing.stop(); playing = null; }
+        }
+        function playSound(name) {
+          if (!soundOn || !window.AudioContext) return;
+          stopSound();
+          try {
+            context = context || new AudioContext();
+            if (context.state === "suspended") context.resume().catch(() => {});
+            const tone = context.createOscillator(), gain = context.createGain();
+            tone.connect(gain);
+            gain.connect(context.destination);
+            tone.type = name === "strike" ? "sawtooth" : "sine";
+            const start = context.currentTime, beat = 0.12;
+            cues[name].forEach((hz, i) => {
+              const t = start + i * beat;
+              tone.frequency.setValueAtTime(hz, t);
+              gain.gain.setValueAtTime(0, t);
+              gain.gain.linearRampToValueAtTime(0.075, t + 0.012);
+              gain.gain.linearRampToValueAtTime(0, t + beat - 0.008);
+            });
+            tone.onended = () => {
+              tone.disconnect(); gain.disconnect();
+              if (playing === tone) playing = null;
+            };
+            playing = tone;
+            tone.start(start);
+            tone.stop(start + cues[name].length * beat);
+          } catch { /* The board also works when browser audio is unavailable. */ }
+        }
+      `
+      html += 'function setSound(on) { soundOn = on; try { localStorage.setItem("familyFeud-sound", on ? "on" : "off"); } catch (e) {} soundBtn.textContent = on ? "🔊" : "🔇"; soundBtn.title = on ? "Sound on" : "Sound off"; if (!on) stopSound(); }'
+      html += 'function saveNames() { try { localStorage.setItem(namesKey, JSON.stringify(names)); } catch (e) {} }'
+      html += 'function multiplier() { return roundIndex >= 4 ? 3 : roundIndex === 3 ? 2 : 1; }'
+      html += 'function round() { return rounds[roundIndex] || { question: "", answers: [] }; }'
+      html += 'function renderTeams() {'
+      html += 'teamsEl.querySelectorAll(".feud-team").forEach(function(el, i) {'
+      html += 'var nameEl = el.querySelector(".feud-team-name");'
+      html += 'if (document.activeElement !== nameEl) nameEl.textContent = names[i];'
+      html += 'el.querySelector(".feud-team-score").textContent = scores[i];'
+      html += 'el.classList.toggle("control", i === control);'
+      html += '});'
+      html += 'btn("award0").textContent = "◀ Award " + names[0];'
+      html += 'btn("award1").textContent = "Award " + names[1] + " ▶";'
+      html += '}'
+      html += 'function renderStatus() {'
+      html += 'bankEl.textContent = bank;'
+      html += 'strikeEls.forEach(function(el, i) { el.classList.toggle("on", i < strikes); });'
+      html += 'var all = round().answers.every(function(a, i) { return revealed[i]; });'
+      html += 'btn("strike").disabled = awarded || strikes >= 3;'
+      html += 'btn("award0").disabled = awarded || bank === 0;'
+      html += 'btn("award1").disabled = awarded || bank === 0;'
+      html += 'btn("revealAll").disabled = all;'
+      html += 'btn("next").textContent = roundIndex >= rounds.length - 1 ? "Final Scores ▶" : "Next Round ▶";'
+      html += 'renderTeams();'
+      html += '}'
+      html += 'function renderRound() {'
+      html += 'var r = round(), mult = multiplier();'
+      html += 'roundEl.textContent = "Round " + (roundIndex + 1) + " of " + rounds.length + (mult === 2 ? "  ·  Double Points" : mult === 3 ? "  ·  Triple Points" : "");'
+      html += 'questionEl.textContent = r.question;'
+      html += 'var out = "";'
+      html += 'for (var i = 0; i < 8; i++) {'
+      html += 'var a = r.answers[i];'
+      html += 'if (a) out += "<div class=\\"feud-slot\\" data-index=\\"" + i + "\\"><div class=\\"feud-card\\"><div class=\\"feud-face feud-front\\"><div class=\\"feud-num\\">" + (i + 1) + "</div></div><div class=\\"feud-face feud-back\\"><span class=\\"feud-answer\\">" + esc(a.text) + "</span><span class=\\"feud-points\\">" + a.points + "</span></div></div></div>";'
+      html += 'else out += "<div class=\\"feud-slot empty\\"><div class=\\"feud-card\\"><div class=\\"feud-face feud-front\\"></div></div></div>";'
+      html += '}'
+      html += 'boardEl.innerHTML = out;'
+      html += 'boardEl.querySelectorAll(".feud-slot[data-index]").forEach(function(el) { el.addEventListener("click", function() { reveal(Number(el.dataset.index)); }); });'
+      html += 'renderStatus();'
+      html += '}'
+      html += 'function reveal(i, silent) {'
+      html += 'var a = round().answers[i];'
+      html += 'if (!a || revealed[i]) return;'
+      html += 'revealed[i] = true;'
+      html += 'boardEl.querySelector(".feud-slot[data-index=\\"" + i + "\\"]").classList.add("revealed");'
+      html += 'if (!awarded) { bank += a.points * multiplier(); }'
+      html += 'if (!silent) playSound("ding");'
+      html += 'renderStatus();'
+      html += '}'
+      html += 'function strike() {'
+      html += 'if (btn("strike").disabled) return;'
+      html += 'strikes++;'
+      html += 'playSound("strike");'
+      html += 'bigX.innerHTML = new Array(strikes + 1).join("<span>✗</span>");'
+      html += 'bigX.classList.add("active");'
+      html += 'clearTimeout(xTimer);'
+      html += 'xTimer = setTimeout(function() { bigX.classList.remove("active"); }, 1300);'
+      html += 'renderStatus();'
+      html += '}'
+      html += 'function award(team) {'
+      html += 'if (awarded || !bank) return;'
+      html += 'scores[team] += bank;'
+      html += 'control = team;'
+      html += 'awarded = true;'
+      html += 'bank = 0;'
+      html += 'playSound("win");'
+      html += 'renderStatus();'
+      html += '}'
+      html += 'function revealAll() { round().answers.forEach(function(a, i) { if (!revealed[i]) setTimeout(function() { reveal(i, true); playSound("ding"); }, 120 * i); }); }'
+      html += 'function showBanner(html) { banner.innerHTML = html; banner.classList.add("active"); }'
+      html += 'function loadRound(i) { roundIndex = i; bank = 0; strikes = 0; awarded = false; revealed = {}; renderRound(); }'
+      html += 'function prev() { if (roundIndex > 0) { banner.classList.remove("active"); loadRound(roundIndex - 1); } }'
+      html += 'function next() {'
+      html += 'if (roundIndex >= rounds.length - 1) {'
+      html += 'var winner = scores[0] === scores[1] ? -1 : scores[0] > scores[1] ? 0 : 1;'
+      html += 'showBanner((winner < 0 ? "IT\'S A TIE!" : esc(names[winner]) + " WIN!") + "<div style=\\"font-size:0.5em;color:white;margin-top:20px\\">" + esc(names[0]) + " " + scores[0] + "  ·  " + esc(names[1]) + " " + scores[1] + "</div>");'
+      html += 'playSound("win");'
+      html += 'return;'
+      html += '}'
+      html += 'loadRound(roundIndex + 1);'
+      html += 'playSound("intro");'
+      html += '}'
+      html += 'const guessModal = root.querySelector(".feud-guess");'
+      html += 'const guessInput = root.querySelector(".feud-guess-input");'
+      html += 'function normGuess(s) { var out = "", prevSpace = true; s = String(s).toLowerCase(); for (var i = 0; i < s.length; i++) { var c = s.charAt(i), code = s.charCodeAt(i); if (code === 39 || code === 8217) continue; if ((c >= "a" && c <= "z") || (c >= "0" && c <= "9")) { out += c; prevSpace = false; } else if (!prevSpace) { out += " "; prevSpace = true; } } out = out.trim(); ["a ", "an ", "the "].forEach(function(article) { if (out.indexOf(article) === 0) out = out.slice(article.length); }); return out; }'
+      html += 'function lev(a, b) { var prev = [], cur, i, j; for (j = 0; j <= b.length; j++) prev[j] = j; for (i = 1; i <= a.length; i++) { cur = [i]; for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); prev = cur; } return prev[b.length]; }'
+      html += 'function allowedTypos(len) { return len <= 3 ? 0 : len <= 6 ? 1 : Math.floor(len * 0.25); }'
+      html += 'function closeText(a, b) { return lev(a, b) <= allowedTypos(Math.max(a.length, b.length)); }'
+      html += 'function hasPhrase(big, small) { return small.length >= 3 && (" " + big + " ").indexOf(" " + small + " ") !== -1; }'
+      html += 'function guessMatches(guess, answer) {'
+      html += 'var g = normGuess(guess), a = normGuess(answer);'
+      html += 'if (!g || !a) return false;'
+      html += 'if (g === a || hasPhrase(a, g) || hasPhrase(g, a) || closeText(g, a)) return true;'
+      html += 'var gw = g.split(" "), aw = a.split(" ");'
+      html += 'return aw.some(function(w) { return w.length >= 3 && gw.some(function(x) { return closeText(x, w); }); });'
+      html += '}'
+      html += 'function openGuess() { guessModal.classList.add("open"); guessInput.value = ""; guessInput.focus(); }'
+      html += 'function closeGuess() { guessModal.classList.remove("open"); guessInput.blur(); }'
+      html += 'function submitGuess() {'
+      html += 'var g = guessInput.value, answers = round().answers, hit = -1;'
+      html += 'answers.forEach(function(a, i) { if (hit < 0 && !revealed[i] && guessMatches(g, a.text)) hit = i; });'
+      html += 'closeGuess();'
+      html += 'if (hit >= 0) reveal(hit);'
+      html += 'else strike();'
+      html += '}'
+      html += 'btn("guess").addEventListener("click", openGuess);'
+      html += 'btn("guessCancel").addEventListener("click", closeGuess);'
+      html += 'btn("guessSubmit").addEventListener("click", submitGuess);'
+      html += 'guessModal.addEventListener("click", function(e) { if (e.target === guessModal) closeGuess(); });'
+      html += 'guessModal.addEventListener("keydown", function(e) { e.stopPropagation(); if (e.key === "Escape") closeGuess(); });'
+      html += 'guessInput.addEventListener("keydown", function(e) { if (e.key === "Enter") { e.preventDefault(); submitGuess(); } });'
+      html += 'setSound(soundOn);'
+      html += 'loadRound(0);'
+      html += 'teamsEl.querySelectorAll(".feud-team-name").forEach(function(el, i) {'
+      html += 'el.addEventListener("input", function() { names[i] = el.textContent.trim() || defaultNames[i]; saveNames(); renderTeams(); });'
+      html += 'el.addEventListener("blur", function() { if (!el.textContent.trim()) { el.textContent = defaultNames[i]; names[i] = defaultNames[i]; saveNames(); renderTeams(); } });'
+      html += 'el.addEventListener("keydown", function(e) { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); el.blur(); } });'
+      html += '});'
+      html += 'soundBtn.addEventListener("click", function(e) { e.stopPropagation(); setSound(!soundOn); });'
+      html += 'btn("survey").addEventListener("click", function() { playSound("surveySays"); });'
+      html += 'btn("strike").addEventListener("click", strike);'
+      html += 'btn("award0").addEventListener("click", function() { award(0); });'
+      html += 'btn("award1").addEventListener("click", function() { award(1); });'
+      html += 'btn("revealAll").addEventListener("click", revealAll);'
+      html += 'btn("next").addEventListener("click", next);'
+      html += 'banner.addEventListener("click", function() { banner.classList.remove("active"); });'
+      html += 'document.addEventListener("keydown", function(e) {'
+      html += 'if (e.metaKey || e.ctrlKey || e.altKey || (e.target && (e.target.isContentEditable || e.target.tagName === "INPUT"))) return;'
+      html += 'var k = e.key.toLowerCase();'
+      html += 'if (/^[1-8]$/.test(k)) reveal(Number(k) - 1);'
+      html += 'else if (k === "x") strike();'
+      html += 'else if (k === "s") playSound("surveySays");'
+      html += 'else if (k === "a") award(0);'
+      html += 'else if (k === "l") award(1);'
+      html += 'else if (k === "r") revealAll();'
+      html += 'else if (k === "m") setSound(!soundOn);'
+      html += 'else if (k === "arrowleft") prev();'
+      html += 'else if (k === "arrowright" || k === "n") next();'
+      html += '});'
+      html += '})();'
+      html += '</' + 'script>'
+      return html
+    }
+
+familyFeudTeamsParser
+ description Optional names for the two Family Feud teams, separated by a comma.
+ extends abstractScrollParser
+ cue teams
+ catchAllAtomType stringAtom
+ javascript
+  buildHtml() { return "" }
