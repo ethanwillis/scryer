@@ -10,6 +10,9 @@ Scryer turns one Scroll program into a PNG poster, a looping GIF, or a silent MP
 
 [Read the shot script](readme.scroll) · [Run Scryer and make your own](docs/README.md) · [Open the Studio](https://scryer.dogpat.ch/)
 
+## Shoutouts
+- [Breck Yunits](https://github.com/breck7) for building and expanding [Scroll](https://github.com/breck7/scroll) for many years!
+
 ## License
 
 Scryer's original code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Third-party components retain their own terms; see the [worker notices](worker/README.md) for the adapted Scroll grammar and Playwright seccomp profile.
